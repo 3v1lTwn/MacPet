@@ -37,7 +37,7 @@ MacPet is a lightweight, native Swift macOS menu bar app that lets you bring you
 - **Zero API Keys & 100% Offline**: No accounts, no API keys, no subscriptions, and **zero network requests** inside the app. Everything runs natively on your Mac.
 - **Works with Any AI Image Generator**: Built-in 1-click prompt generator designed for **Gemini**, **ChatGPT**, **Claude**, or any AI tool that supports image-to-image generation.
 - **3 Visual Styles**: Generate your pet as **Photorealistic**, **3D Character (Pixar-style)**, or **Pixel Art** while keeping their exact fur/feather colors, markings, and face.
-- **Automatic On-Device Slicing & Background Removal**: Uses Apple Vision (`VNGenerateForegroundInstanceMaskRequest`) to cleanly isolate every pose from your `4×2` (8-pose Smooth Walk), `4×3` (12-pose Cinema), `3×2` (6-pose), or `2×2` (4-pose) sprite sheet with shared-scale normalization so frames never grow or shrink between steps.
+- **Automatic On-Device Slicing & 12-Pose Animation**: Uses Apple Vision (`VNGenerateForegroundInstanceMaskRequest`) to cleanly isolate every pose from the standard **`4×3` (12-Pose)** sprite sheet (Walk 1–4, Run 1–2, Jump, Idle Alert, Idle, Play, Eat, Sleeping — with backward support for `4×2`, `3×2`, and `2×2`), with shared body-height scaling, 100%-opacity crossfade blending, and distance-driven gait phase (zero foot sliding or moonwalking).
 - **Interactive Desktop Companion**:
   | Gesture | Reaction |
   |---|---|
@@ -46,8 +46,9 @@ MacPet is a lightweight, native Swift macOS menu bar app that lets you bring you
   | **Drag & Toss** | Pick your pet up across single or multi-monitor setups and toss them — they fall with gravity and land with squash-and-stretch |
   | **Follow Mouse Mode** | Playfully trots toward your cursor while stopping at a polite distance so it never blocks your clicks |
   | **Right-Click** | Quick context menu (Studio, movement mode, nap/wake, hide, quit) |
-- **Perch & Walk on Open Windows**: Drag and drop your pet onto Safari, Chrome, VS Code, or Finder — it lands and walks right along the top edge of your open windows, and gently hops down if the window moves or closes.
-- **Interactive Toys & Treats**: Throw a bouncing ball (`🎾`) or drop a treat (`🦴`) from the menu bar, Studio, or right-click menu — your pet races after it!
+- **Living Mode, Smart Window Climbing & Occlusion**: Toggle **Living Mode** in the top bar and watch your pet come alive — it leaps onto floating window corners, climbs up their edges onto title bars, walks across visible foreground windows (automatically ignoring hidden background windows), and hops back down whenever a toy, treat, or cursor calls it below.
+- **Seamless Multi-Monitor Crossing**: Pets walk naturally from one display to another across multi-monitor setups without needing to drag them.
+- **Throwable Toys & Biscuit Treats**: Throw a shaded bouncing tennis ball (`🎾`) — grab and toss it with your mouse off open windows — or drop a biscuit treat (`🦴`) from the menu bar, Studio, or right-click menu.
 - **Multi-Pet Desktop Mode**: Have more than one pet? Show multiple pets on your desktop simultaneously, each roaming independently.
 - **Trackpad Haptics & Launch at Login**: Subtle MacBook trackpad haptic feedback on click, petting, and landing, plus native macOS Launch at Login (`SMAppService`).
 - **Shareable `.macpet` Archives**: Export any animated pet as a single `.macpet` file to share with friends or the community, and import `.macpet` files in one click.
@@ -59,7 +60,7 @@ MacPet is a lightweight, native Swift macOS menu bar app that lets you bring you
 ## 🚀 How It Works (3 Simple Steps)
 
 1. **Copy the Prompt in MacPet Studio**
-   - Open **MacPet Studio**, pick your preferred style (**Photorealistic**, **3D Character**, or **Pixel Art**) and grid layout (**4×2 — 8 Poses Smooth Walk** recommended, **4×3 — 12 Poses Cinema**, **3×2 — 6 Poses**, or **2×2 — 4 Poses**).
+   - Open **MacPet Studio**, pick your preferred style (**Photorealistic**, **3D Character**, or **Pixel Art**) for the standard **4×3 (12 Poses)** sprite sheet.
    - Click **Copy Prompt** and open **Gemini**, **ChatGPT**, or **Claude** (or any AI image tool).
 
 2. **Generate Your Pet's Sprite Sheet**
@@ -106,7 +107,7 @@ Arrange exactly 6 equal-sized poses in a clean 3 columns × 2 rows grid (16:9 la
 
 ### Option 1: Download Prebuilt `MacPet.app` (Easiest)
 
-1. Click **[Download MacPet.app](https://github.com/3v1lTwn/MacPet/releases/latest)** and unzip `MacPet-v2.0.0-macOS.zip`.
+1. Click **[Download MacPet.app](https://github.com/3v1lTwn/MacPet/releases/latest)** and unzip `MacPet-v2.1.0-macOS.zip`.
 2. Drag `MacPet.app` into your `/Applications` folder.
 3. On first launch (unsigned open-source build), **Right-Click → Open** on `MacPet.app`.
 
@@ -151,25 +152,30 @@ MacPet/
 ├── Package.swift
 ├── Sources/
 │   ├── MacPetCore/                  # Platform-independent testable core library
-│   │   ├── BackgroundRemover.swift  # Apple Vision foreground cutout & transparent border trimming
-│   │   ├── PetBehaviorEngine.swift  # 60 FPS state machine, gravity, tossing, follow-mouse & roaming
-│   │   ├── PetProfile.swift         # Pet & PetPose data models
+│   │   ├── BackgroundRemover.swift  # Apple Vision foreground cutout, defringing & border trimming
+│   │   ├── MacPetArchive.swift      # Shareable .macpet multi-pose archive export/import
+│   │   ├── PetBehaviorEngine.swift  # 60 FPS state machine, Living Mode, window climbing & physics
+│   │   ├── PetProfile.swift         # Pet & 12-pose PetPose data models
 │   │   ├── PetSettings.swift        # Sanitized user preferences
 │   │   ├── PetStorage.swift         # Local JSON + pose PNG persistence
+│   │   ├── PetToyEngine.swift       # Throwable ball & treat physics with window bouncing
 │   │   ├── PettingDetector.swift    # 120Hz-safe 2D rubbing gesture detector
-│   │   └── SpriteSheetSlicer.swift  # 3×2 / 2×2 sprite sheet slicer & prompt builder
+│   │   └── SpriteSheetSlicer.swift  # 4×3 (12-pose) sprite sheet slicer & AI prompt builder
 │   └── MacPet/                      # Native macOS AppKit + SwiftUI app
 │       ├── DefaultPetRenderer.swift # Built-in default cat ("Mochi")
-│       ├── MacPetApp.swift          # Menu bar app & Studio window lifecycle
-│       ├── PetCharacterRenderer.swift # 60 FPS multi-pose renderer & soft radial contact shadow
-│       ├── PetManagerView.swift     # MacPet Studio (Copy Prompt, AI shortcuts, drag-and-drop)
-│       ├── PetOverlayController.swift # Floating NSPanel & multi-monitor simulation loop
+│       ├── MacPetApp.swift          # Menu bar app, multi-pet orchestration & Studio lifecycle
+│       ├── PetCharacterRenderer.swift # 60 FPS zero-dip crossfade renderer & contact shadow
+│       ├── PetManagerView.swift     # MacPet Studio (Copy Prompt, Living Mode, .macpet import/export)
+│       ├── PetOverlayController.swift # Floating NSPanel & seamless multi-monitor crossing
 │       ├── PetOverlayView.swift     # Mouse click, hover-petting, drag/toss & particles
-│       └── PetStore.swift           # Observable app state & image cache
+│       ├── PetStore.swift           # Observable app state & image cache
+│       ├── PetToyOverlayController.swift # Shaded draggable/throwable ball & biscuit treat overlay
+│       └── WindowPerchDetector.swift # Front-to-back occluded visible window edge detection
 ├── Tests/
-│   └── MacPetCoreTests/             # Swift Testing unit test suite
+│   └── MacPetCoreTests/             # Swift Testing unit test suite (44 tests)
 ├── scripts/
-│   └── build-app.sh                 # Builds & ad-hoc signs a standalone dist/MacPet.app bundle
+│   ├── build-app.sh                 # Builds & ad-hoc signs a standalone dist/MacPet.app bundle
+│   └── generate-icon.swift          # Pure Swift AppIcon.icns generator
 ├── .github/workflows/ci.yml         # Automated macOS Swift build & test workflow
 └── LICENSE                          # MIT License
 ```
