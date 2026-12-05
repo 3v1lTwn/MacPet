@@ -21,7 +21,8 @@ struct PetStorageTests {
 
         let settings = storage.loadSettings()
         #expect(settings.selectedPetID == PetProfile.builtInDefaultID)
-        #expect(settings.petSize == 128)
+        #expect(settings.petSize == 140)
+        #expect(settings.movementSpeed == 150)
     }
 
     @Test("Add, load, and delete custom pet round-trip")

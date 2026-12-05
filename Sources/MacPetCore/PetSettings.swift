@@ -46,8 +46,8 @@ public struct PetSettings: Codable, Equatable, Sendable {
     public init(
         selectedPetID: UUID = PetProfile.builtInDefaultID,
         activePetIDs: [UUID]? = nil,
-        petSize: Double = 128,
-        movementSpeed: Double = 110,
+        petSize: Double = 140,
+        movementSpeed: Double = 150,
         behaviorMode: PetBehaviorMode = .roam,
         autoRemoveBackground: Bool = true,
         showParticles: Bool = true,
