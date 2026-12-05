@@ -22,6 +22,10 @@ final class PetOverlayView: NSView {
     var petState: PetState = .idle
     var facing: PetFacing = .right
     var animationPhase: Double = 0
+    var gaitPhase: Double = 0
+    var speedRatio: CGFloat = 0
+    var turnProgress: CGFloat = 1.0
+    var horizontalAcceleration: CGFloat = 0
     var squashY: CGFloat = 1.0
     var lookVector: CGVector = .zero
     var showParticles: Bool = true
@@ -76,15 +80,25 @@ final class PetOverlayView: NSView {
 
     /// The visible bounding box of the pet inside this view's canvas (excluding particle & margin padding).
     var petInteractionRect: NSRect {
-        let activeImage = characterAsset.activeImage(for: petState, phase: animationPhase)
-        return aspectFitBottomAlignedRect(
+        let activeImage = characterAsset.activeImage(
+            for: petState,
+            phase: animationPhase,
+            gaitPhase: gaitPhase,
+            speedRatio: speedRatio
+        )
+        return PetCharacterRenderer.uniformBottomAlignedRect(
             imageSize: activeImage.size,
-            in: NSRect(
-                x: Self.horizontalPadding,
-                y: Self.bottomPadding,
-                width: petSize,
-                height: petSize
-            )
+            referenceSize: characterAsset.referenceCanvasSize,
+            in: petBoxRect
+        )
+    }
+
+    private var petBoxRect: NSRect {
+        NSRect(
+            x: Self.horizontalPadding,
+            y: Self.bottomPadding,
+            width: petSize,
+            height: petSize
         )
     }
 
@@ -118,6 +132,10 @@ final class PetOverlayView: NSView {
         state: PetState,
         facing: PetFacing,
         phase: Double,
+        gaitPhase: Double,
+        speedRatio: CGFloat,
+        turnProgress: CGFloat,
+        horizontalAcceleration: CGFloat,
         squashY: CGFloat,
         lookVector: CGVector,
         dt: Double
@@ -125,6 +143,10 @@ final class PetOverlayView: NSView {
         self.petState = state
         self.facing = facing
         self.animationPhase = phase
+        self.gaitPhase = gaitPhase
+        self.speedRatio = speedRatio
+        self.turnProgress = turnProgress
+        self.horizontalAcceleration = horizontalAcceleration
         self.squashY = squashY
         self.lookVector = lookVector
 
@@ -207,17 +229,6 @@ final class PetOverlayView: NSView {
 
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
 
-        let activeImage = characterAsset.activeImage(for: petState, phase: animationPhase)
-        let drawRect = aspectFitBottomAlignedRect(
-            imageSize: activeImage.size,
-            in: NSRect(
-                x: Self.horizontalPadding,
-                y: Self.bottomPadding,
-                width: petSize,
-                height: petSize
-            )
-        )
-
         PetCharacterRenderer.draw(
             in: ctx,
             input: PetCharacterRenderer.RenderInput(
@@ -225,9 +236,13 @@ final class PetOverlayView: NSView {
                 state: petState,
                 facing: facing,
                 phase: animationPhase,
+                gaitPhase: gaitPhase,
+                speedRatio: speedRatio,
+                turnProgress: turnProgress,
+                horizontalAcceleration: horizontalAcceleration,
                 squashY: squashY,
                 lookVector: lookVector,
-                drawRect: drawRect,
+                petBox: petBoxRect,
                 bounds: bounds,
                 bottomPadding: Self.bottomPadding,
                 petSize: petSize
@@ -250,19 +265,6 @@ final class PetOverlayView: NSView {
             )
             attributed.draw(at: drawPoint)
         }
-    }
-
-    private func aspectFitBottomAlignedRect(imageSize: NSSize, in box: NSRect) -> NSRect {
-        guard imageSize.width > 0, imageSize.height > 0 else { return box }
-        let scale = min(box.width / imageSize.width, box.height / imageSize.height)
-        let w = imageSize.width * scale
-        let h = imageSize.height * scale
-        return NSRect(
-            x: box.midX - w / 2,
-            y: box.minY,
-            width: w,
-            height: h
-        )
     }
 
     // MARK: - Mouse Interactions

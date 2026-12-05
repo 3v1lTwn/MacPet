@@ -10,7 +10,7 @@ struct PetManagerView: View {
     var onSpawnToy: (PetToyKind) -> Void
 
     @State private var selectedStyle: PetCharacterStyle = .photorealistic
-    @State private var selectedLayout: SpriteSheetLayout = .grid3x2
+    private let standardLayout: SpriteSheetLayout = .grid4x3
     @State private var showPromptPreview: Bool = false
     @State private var copiedPromptRecently: Bool = false
     @State private var launchAtLogin: Bool = (SMAppService.mainApp.status == .enabled)
@@ -57,6 +57,13 @@ struct PetManagerView: View {
                     Toggle("Visible", isOn: $store.settings.isVisible)
                         .toggleStyle(.switch)
                         .controlSize(.small)
+                    Toggle("Living Mode", isOn: $store.settings.isAutonomousLivingEnabled)
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
+                        .help("Auto-play with toys and hop onto open windows")
+                }
+
+                HStack(spacing: 8) {
                     Button("Sleep / Wake") {
                         onToggleSleep()
                     }
@@ -80,9 +87,9 @@ struct PetManagerView: View {
     private var spriteSheetCreatorSection: some View {
         GroupBox("Create Your Animated Desktop Pet (Free • Zero API Keys)") {
             VStack(alignment: .leading, spacing: 14) {
-                // Step 1: Copy Prompt & Open Any AI Tool
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("1. Copy prompt & generate your pet's sprite sheet with any AI tool")
+                // Step 1: Pick Style, Copy Prompt & Open Any AI Tool
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("1. Choose style, copy the 12-pose prompt & generate in any AI tool")
                         .font(.subheadline.weight(.semibold))
 
                     HStack(spacing: 10) {
@@ -91,16 +98,15 @@ struct PetManagerView: View {
                                 Text(style.displayName).tag(style)
                             }
                         }
-                        .frame(maxWidth: 190)
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
 
-                        Picker("Grid", selection: $selectedLayout) {
-                            ForEach(SpriteSheetLayout.allCases) { layout in
-                                Text(layout.displayName).tag(layout)
-                            }
+                        Button(showPromptPreview ? "Hide Prompt" : "View Prompt") {
+                            showPromptPreview.toggle()
                         }
-                        .frame(maxWidth: 170)
-
-                        Spacer()
+                        .buttonStyle(.link)
+                        .font(.caption)
+                        .fixedSize()
                     }
 
                     HStack(spacing: 8) {
@@ -108,42 +114,40 @@ struct PetManagerView: View {
                             copyPromptToClipboard()
                         } label: {
                             Label(
-                                copiedPromptRecently ? "Prompt Copied!" : "Copy Prompt",
+                                copiedPromptRecently ? "Copied!" : "Copy Prompt",
                                 systemImage: copiedPromptRecently ? "checkmark" : "doc.on.doc"
                             )
                         }
                         .buttonStyle(.borderedProminent)
+                        .fixedSize()
 
                         Button {
                             openExternalURL("https://gemini.google.com")
                         } label: {
                             Label("Gemini", systemImage: "arrow.up.right.square")
                         }
+                        .fixedSize()
 
                         Button {
                             openExternalURL("https://chatgpt.com")
                         } label: {
                             Label("ChatGPT", systemImage: "arrow.up.right.square")
                         }
+                        .fixedSize()
 
                         Button {
                             openExternalURL("https://claude.ai")
                         } label: {
                             Label("Claude", systemImage: "arrow.up.right.square")
                         }
+                        .fixedSize()
 
-                        Spacer()
-
-                        Button(showPromptPreview ? "Hide" : "View Prompt") {
-                            showPromptPreview.toggle()
-                        }
-                        .buttonStyle(.link)
-                        .font(.caption)
+                        Spacer(minLength: 0)
                     }
 
                     if showPromptPreview {
                         ScrollView {
-                            Text(SpriteSheetPromptBuilder.prompt(style: selectedStyle, layout: selectedLayout))
+                            Text(SpriteSheetPromptBuilder.prompt(style: selectedStyle, layout: standardLayout))
                                 .font(.system(.caption, design: .monospaced))
                                 .textSelection(.enabled)
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -195,7 +199,7 @@ struct PetManagerView: View {
                             HStack(spacing: 10) {
                                 ProgressView()
                                     .controlSize(.small)
-                                Text("Slicing \(selectedLayout.posesInOrder.count) poses & removing background…")
+                                Text("Slicing 12 poses & removing background…")
                                     .foregroundStyle(.secondary)
                             }
                         } else {
@@ -203,10 +207,10 @@ struct PetManagerView: View {
                                 Image(systemName: "square.grid.3x2.fill")
                                     .font(.title2)
                                     .foregroundStyle(.secondary)
-                                Text("Drop your \(selectedLayout.displayName) sprite sheet here (PNG, JPG, HEIC, WebP)")
+                                Text("Drop your 12-pose (4×3) sprite sheet here (PNG, JPG, HEIC, WebP)")
                                     .font(.callout)
                                     .foregroundStyle(.primary)
-                                Text("MacPet slices all \(selectedLayout.posesInOrder.count) poses on-device with zero cloud uploads")
+                                Text("MacPet slices all 12 poses on-device with zero cloud uploads")
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
@@ -420,6 +424,7 @@ struct PetManagerView: View {
                     )
                 }
 
+                Toggle("Living Mode (auto-play with toys & hop onto windows)", isOn: $store.settings.isAutonomousLivingEnabled)
                 Toggle("Perch & walk on top of open windows", isOn: $store.settings.isPerchOnWindowsEnabled)
                 Toggle("Trackpad haptic feedback on click, petting & landing", isOn: $store.settings.isHapticsEnabled)
                 Toggle("Show heart & sleep particles", isOn: $store.settings.showParticles)
@@ -456,7 +461,7 @@ struct PetManagerView: View {
     }
 
     private func copyPromptToClipboard() {
-        let prompt = SpriteSheetPromptBuilder.prompt(style: selectedStyle, layout: selectedLayout)
+        let prompt = SpriteSheetPromptBuilder.prompt(style: selectedStyle, layout: standardLayout)
         let pb = NSPasteboard.general
         pb.clearContents()
         pb.setString(prompt, forType: .string)
@@ -516,7 +521,7 @@ struct PetManagerView: View {
         if panel.runModal() == .OK, let url = panel.url {
             let name = petNameInput
             petNameInput = ""
-            let layout = selectedLayout
+            let layout = standardLayout
             Task {
                 await store.importSpriteSheet(from: url, layout: layout, customName: name)
             }
@@ -525,7 +530,7 @@ struct PetManagerView: View {
 
     private func handleDrop(providers: [NSItemProvider]) -> Bool {
         guard !store.isProcessingUpload else { return false }
-        let layout = selectedLayout
+        let layout = standardLayout
 
         if let provider = providers.first(where: { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }) {
             let name = petNameInput

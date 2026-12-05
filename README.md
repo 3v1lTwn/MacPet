@@ -37,7 +37,7 @@ MacPet is a lightweight, native Swift macOS menu bar app that lets you bring you
 - **Zero API Keys & 100% Offline**: No accounts, no API keys, no subscriptions, and **zero network requests** inside the app. Everything runs natively on your Mac.
 - **Works with Any AI Image Generator**: Built-in 1-click prompt generator designed for **Gemini**, **ChatGPT**, **Claude**, or any AI tool that supports image-to-image generation.
 - **3 Visual Styles**: Generate your pet as **Photorealistic**, **3D Character (Pixar-style)**, or **Pixel Art** while keeping their exact fur/feather colors, markings, and face.
-- **Automatic On-Device Slicing & Background Removal**: Uses Apple Vision (`VNGenerateForegroundInstanceMaskRequest`) to cleanly isolate every pose from your `3×2` (6-pose) or `2×2` (4-pose) sprite sheet — even if your original pet photo was cropped or partial, the prompt reconstructs the full body naturally.
+- **Automatic On-Device Slicing & Background Removal**: Uses Apple Vision (`VNGenerateForegroundInstanceMaskRequest`) to cleanly isolate every pose from your `4×2` (8-pose Smooth Walk), `4×3` (12-pose Cinema), `3×2` (6-pose), or `2×2` (4-pose) sprite sheet with shared-scale normalization so frames never grow or shrink between steps.
 - **Interactive Desktop Companion**:
   | Gesture | Reaction |
   |---|---|
@@ -59,7 +59,7 @@ MacPet is a lightweight, native Swift macOS menu bar app that lets you bring you
 ## 🚀 How It Works (3 Simple Steps)
 
 1. **Copy the Prompt in MacPet Studio**
-   - Open **MacPet Studio**, pick your preferred style (**Photorealistic**, **3D Character**, or **Pixel Art**) and grid layout (**3×2 — 6 Poses** recommended, or **2×2 — 4 Poses**).
+   - Open **MacPet Studio**, pick your preferred style (**Photorealistic**, **3D Character**, or **Pixel Art**) and grid layout (**4×2 — 8 Poses Smooth Walk** recommended, **4×3 — 12 Poses Cinema**, **3×2 — 6 Poses**, or **2×2 — 4 Poses**).
    - Click **Copy Prompt** and open **Gemini**, **ChatGPT**, or **Claude** (or any AI image tool).
 
 2. **Generate Your Pet's Sprite Sheet**
@@ -68,7 +68,7 @@ MacPet is a lightweight, native Swift macOS menu bar app that lets you bring you
 
 3. **Drop It Into MacPet**
    - Drag & drop the sprite sheet image into **MacPet Studio**.
-   - MacPet automatically slices all poses (`Idle`, `Walk A`, `Walk B`, `Happy`, `Petted`, `Sleeping`), removes the white background on-device with Apple Vision, and puts your animated pet straight onto your desktop!
+   - MacPet automatically slices all poses, removes the white background on-device with Apple Vision, normalizes body scale across every frame, and puts your animated pet straight onto your desktop!
 
 <details>
 <summary><strong>📋 Example 3×2 Photorealistic Prompt (built into the app)</strong></summary>

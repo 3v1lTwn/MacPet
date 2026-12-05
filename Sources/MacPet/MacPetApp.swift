@@ -21,6 +21,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private nonisolated(unsafe) var sharedTimer: Timer?
     private var lastSharedTick: TimeInterval = ProcessInfo.processInfo.systemUptime
     private var perchRefreshAccum: Double = 0
+    private var autonomousPlayAccum: Double = 0
+    private var nextAutonomousPlayDelay: Double = 36.0
 
     private var statusItem: NSStatusItem!
     private var statusMenu: NSMenu!
@@ -141,12 +143,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         toyController.tick(dt: dt)
 
+        // Autonomous Living Mode: occasionally toss a ball or treat so the pet plays on its own!
+        if store.settings.isAutonomousLivingEnabled,
+           store.settings.behaviorMode == .roam,
+           toyController.activeToyInfo == nil,
+           overlayControllers.values.contains(where: { !$0.isSleeping }) {
+            autonomousPlayAccum += dt
+            if autonomousPlayAccum >= nextAutonomousPlayDelay {
+                autonomousPlayAccum = 0
+                nextAutonomousPlayDelay = Double.random(in: 35.0...60.0)
+                let kind: PetToyKind = (Int.random(in: 0...3) == 0) ? .treat : .ball
+                spawnToy(kind)
+            }
+        } else {
+            autonomousPlayAccum = 0
+        }
+
         perchRefreshAccum += dt
         if perchRefreshAccum >= 0.25 {
             perchRefreshAccum = 0
             let surfaces = store.settings.isPerchOnWindowsEnabled
                 ? WindowPerchDetector.visibleWindowRects()
                 : []
+            toyController.updatePerchSurfaces(surfaces)
             for controller in overlayControllers.values {
                 controller.updatePerchSurfaces(surfaces)
             }
@@ -231,6 +250,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
 
         menu.addItem(.separator())
+
+        let livingItem = NSMenuItem(
+            title: "Living Mode (Auto-Play)",
+            action: #selector(handleToggleLivingMode),
+            keyEquivalent: ""
+        )
+        livingItem.target = self
+        livingItem.state = store.settings.isAutonomousLivingEnabled ? .on : .off
+        menu.addItem(livingItem)
 
         let perchItem = NSMenuItem(
             title: "Perch on Windows",
@@ -320,6 +348,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func handleTogglePerch() {
         store.settings.isPerchOnWindowsEnabled.toggle()
+    }
+
+    @objc private func handleToggleLivingMode() {
+        store.settings.isAutonomousLivingEnabled.toggle()
     }
 
     @objc private func handleToggleSleep() {

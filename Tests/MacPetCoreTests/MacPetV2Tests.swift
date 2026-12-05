@@ -82,6 +82,96 @@ struct MacPetV2Tests {
         #expect(engine.state == .eating)
     }
 
+    @Test("Pet perched on a window hops down to eat a treat directly below on the desktop floor")
+    func perchedPetDropsDownForTreatBelow() {
+        var engine = PetBehaviorEngine(screenBounds: bounds, petSize: 100, behaviorMode: .roam, movementSpeed: 160)
+        let windowSurface = CGRect(x: 200, y: 100, width: 600, height: 300) // top at y = 400
+        engine.perchOnWindows = true
+        engine.perchSurfaces = [windowSurface]
+        engine.setPosition(CGPoint(x: 450, y: 400))
+
+        let treatBelow = CGPoint(x: 500, y: 20)
+        var ate = false
+        for _ in 0..<240 {
+            let events = engine.step(dt: 1.0 / 60.0, cursorLocation: nil, toyLocation: treatBelow, toyKind: .treat)
+            if events.contains(.ateTreat) {
+                ate = true
+                break
+            }
+        }
+
+        #expect(ate)
+        #expect(engine.position.y <= bounds.minY + 2)
+    }
+
+    @Test("Pet climbs up an open window automatically to catch a ball resting on top of it")
+    func petClimbsWindowToReachBallOnTop() {
+        var engine = PetBehaviorEngine(screenBounds: bounds, petSize: 100, behaviorMode: .roam, movementSpeed: 150)
+        let terminalWindow = CGRect(x: 200, y: 80, width: 600, height: 340) // top at y = 420
+        engine.perchOnWindows = true
+        engine.perchSurfaces = [terminalWindow]
+        engine.setPosition(CGPoint(x: 450, y: 0))
+
+        let ballOnTerminal = CGPoint(x: 500, y: 440)
+        var climbed = false
+        var caught = false
+        for _ in 0..<360 {
+            let events = engine.step(dt: 1.0 / 60.0, cursorLocation: nil, toyLocation: ballOnTerminal, toyKind: .ball)
+            if engine.state == .climbing {
+                climbed = true
+            }
+            if events.contains(.caughtToy) {
+                caught = true
+                break
+            }
+        }
+
+        #expect(climbed)
+        #expect(caught)
+        #expect(engine.position.y >= 415)
+    }
+
+    @Test("Pet leaps up to a floating window's lower corner first and only climbs once touching the window edge")
+    func petJumpsToFloatingWindowCornerBeforeClimbing() {
+        var engine = PetBehaviorEngine(screenBounds: bounds, petSize: 100, behaviorMode: .roam, movementSpeed: 150)
+        // Floating Terminal window well above the floor: minY = 180, maxY = 460
+        let floatingWindow = CGRect(x: 300, y: 180, width: 520, height: 280)
+        engine.perchOnWindows = true
+        engine.perchSurfaces = [floatingWindow]
+        engine.setPosition(CGPoint(x: 120, y: 0))
+
+        let ballOnWindow = CGPoint(x: 520, y: 470)
+        var jumpedBeforeClimb = false
+        var climbedBelowWindow = false
+        var firstClimbY: CGFloat?
+        var caught = false
+
+        for _ in 0..<420 {
+            let events = engine.step(dt: 1.0 / 60.0, cursorLocation: nil, toyLocation: ballOnWindow, toyKind: .ball)
+            if engine.state == .falling && engine.velocity.dy > 0 && firstClimbY == nil {
+                jumpedBeforeClimb = true
+            }
+            if engine.state == .climbing {
+                if firstClimbY == nil {
+                    firstClimbY = engine.position.y
+                }
+                if engine.position.y < floatingWindow.minY - 4 {
+                    climbedBelowWindow = true
+                }
+            }
+            if events.contains(.caughtToy) {
+                caught = true
+                break
+            }
+        }
+
+        #expect(jumpedBeforeClimb)
+        #expect(!climbedBelowWindow)
+        #expect((firstClimbY ?? 0) >= floatingWindow.minY - 1)
+        #expect(caught)
+        #expect(engine.position.y >= floatingWindow.maxY - 5)
+    }
+
     @Test("PetToyEngine bounces ball and consumes treat on catch")
     func toyPhysicsAndCatch() {
         var ball = PetToyEngine(
@@ -103,6 +193,15 @@ struct MacPetV2Tests {
         ball.handlePetCatch(petFacing: .right)
         #expect(ball.isActive)
         #expect(ball.velocity.dy > 200)
+
+        // After 4 total bats, the ball finishes the rally and disappears (no infinite loop)
+        for _ in 0..<3 {
+            for _ in 0..<4 {
+                _ = ball.step(dt: 0.1)
+            }
+            ball.handlePetCatch(petFacing: .left)
+        }
+        #expect(!ball.isActive)
 
         var treat = PetToyEngine(
             kind: .treat,
@@ -149,6 +248,37 @@ struct MacPetV2Tests {
         }
         #expect(throws: MacPetArchiveError.invalidArchiveData) {
             _ = try MacPetArchive.importData(Data("corrupt".utf8), into: storageB)
+        }
+    }
+
+    @Test("MacPetArchive preserves all 12 poses from a 4x3 Cinema sprite pack")
+    func archiveRoundTripAll12Poses() throws {
+        let dirA = FileManager.default.temporaryDirectory
+            .appendingPathComponent("MacPetArchive12A-\(UUID().uuidString)", isDirectory: true)
+        let dirB = FileManager.default.temporaryDirectory
+            .appendingPathComponent("MacPetArchive12B-\(UUID().uuidString)", isDirectory: true)
+        defer {
+            try? FileManager.default.removeItem(at: dirA)
+            try? FileManager.default.removeItem(at: dirB)
+        }
+
+        let storageA = PetStorage(baseDirectory: dirA)
+        let storageB = PetStorage(baseDirectory: dirB)
+        let baseData = Data([0x89, 0x50, 0x4E, 0x47, 0x00])
+
+        var allPoses: [PetPose: Data] = [:]
+        for (idx, pose) in PetPose.allCases.enumerated() {
+            allPoses[pose] = Data([0x89, 0x50, 0x4E, 0x47, UInt8(idx + 1)])
+        }
+
+        let pet = try storageA.addPet(name: "Milo", pngData: baseData, backgroundRemoved: true)
+        let withPoses = try storageA.savePosePack(for: pet.id, poses: allPoses)
+
+        let exported = try MacPetArchive.exportData(for: withPoses, storage: storageA)
+        let imported = try MacPetArchive.importData(exported, into: storageB)
+
+        for (pose, expectedData) in allPoses {
+            #expect(storageB.loadPoseImageData(for: imported, pose: pose) == expectedData)
         }
     }
 

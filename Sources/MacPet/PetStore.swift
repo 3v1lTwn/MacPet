@@ -147,7 +147,7 @@ final class PetStore: ObservableObject {
         resolveCharacterAsset(for: profile).poseImages
     }
 
-    /// Imports a multi-pose sprite sheet (3×2 or 2×2), slices each pose, removes backgrounds on-device with Apple Vision,
+    /// Imports a multi-pose sprite sheet (4×2, 4×3, 3×2, or 2×2), slices each pose, removes backgrounds on-device with Apple Vision,
     /// and immediately launches the animated multi-pose pet on the desktop.
     func importSpriteSheet(from url: URL, layout: SpriteSheetLayout, customName: String?) async {
         guard !isProcessingUpload else { return }

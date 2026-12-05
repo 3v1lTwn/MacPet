@@ -33,6 +33,8 @@ public struct PetSettings: Codable, Equatable, Sendable {
     public var isVisible: Bool
     /// Allow pets to land and walk on top of open application windows.
     public var perchOnWindows: Bool?
+    /// Autonomous living mode: pets occasionally hop onto open windows and pull out a ball to play on their own.
+    public var autonomousLivingMode: Bool?
     /// Trigger subtle MacBook trackpad haptics on petting, clicking, and landing.
     public var enableHaptics: Bool?
 
@@ -51,6 +53,7 @@ public struct PetSettings: Codable, Equatable, Sendable {
         showParticles: Bool = true,
         isVisible: Bool = true,
         perchOnWindows: Bool = true,
+        autonomousLivingMode: Bool = true,
         enableHaptics: Bool = true
     ) {
         self.selectedPetID = selectedPetID
@@ -62,6 +65,7 @@ public struct PetSettings: Codable, Equatable, Sendable {
         self.showParticles = showParticles
         self.isVisible = isVisible
         self.perchOnWindows = perchOnWindows
+        self.autonomousLivingMode = autonomousLivingMode
         self.enableHaptics = enableHaptics
     }
 
@@ -78,6 +82,11 @@ public struct PetSettings: Codable, Equatable, Sendable {
         set { perchOnWindows = newValue }
     }
 
+    public var isAutonomousLivingEnabled: Bool {
+        get { autonomousLivingMode ?? true }
+        set { autonomousLivingMode = newValue }
+    }
+
     public var isHapticsEnabled: Bool {
         get { enableHaptics ?? true }
         set { enableHaptics = newValue }
@@ -91,6 +100,9 @@ public struct PetSettings: Codable, Equatable, Sendable {
         }
         if perchOnWindows == nil {
             perchOnWindows = true
+        }
+        if autonomousLivingMode == nil {
+            autonomousLivingMode = true
         }
         if enableHaptics == nil {
             enableHaptics = true

@@ -46,6 +46,7 @@ final class PetOverlayController {
             seed: seed
         )
         newEngine.perchOnWindows = settings.isPerchOnWindowsEnabled
+        newEngine.autonomousLiving = settings.isAutonomousLivingEnabled
         let clampedFrac = min(0.85, max(0.15, initialXFraction))
         let startX = screenFrame.minX + max(0, screenFrame.width - size) * clampedFrac
         newEngine.setPosition(CGPoint(x: startX, y: screenFrame.minY))
@@ -104,6 +105,7 @@ final class PetOverlayController {
         engine.behaviorMode = settings.behaviorMode
         engine.movementSpeed = CGFloat(settings.movementSpeed)
         engine.perchOnWindows = settings.isPerchOnWindowsEnabled
+        engine.autonomousLiving = settings.isAutonomousLivingEnabled
         enableHaptics = settings.isHapticsEnabled
         petView.showParticles = settings.showParticles
 
@@ -247,6 +249,10 @@ final class PetOverlayController {
             }
         }
 
+        // Seamless multi-monitor roaming: if the pet walks/runs up to a screen edge that borders another monitor,
+        // cross over onto the neighboring monitor automatically!
+        maybeCrossToAdjacentScreen()
+
         syncPanelFrame()
 
         // Compute normalized gaze vector toward cursor (smoothly clamped within 420pt radius)
@@ -261,10 +267,40 @@ final class PetOverlayController {
             state: engine.state,
             facing: engine.facing,
             phase: engine.animationPhase,
+            gaitPhase: engine.gaitPhase,
+            speedRatio: engine.speedRatio,
+            turnProgress: engine.turnProgress,
+            horizontalAcceleration: engine.horizontalAcceleration,
             squashY: engine.squashY,
             lookVector: lookVector,
             dt: min(dt, 0.1)
         )
+    }
+
+    private func maybeCrossToAdjacentScreen() {
+        guard NSScreen.screens.count > 1 else { return }
+        guard engine.state == .walking || engine.state == .chasingCursor || engine.state == .falling else { return }
+
+        let bounds = engine.screenBounds
+        let probeY = min(max(engine.petCenter.y, bounds.minY + 40), bounds.maxY - 40)
+
+        if engine.facing == .left && engine.position.x <= bounds.minX + 2 {
+            let probe = CGPoint(x: bounds.minX - 30, y: probeY)
+            if let neighbor = Self.screen(containing: probe), neighbor.visibleFrame != bounds {
+                let targetFrame = neighbor.visibleFrame
+                engine.screenBounds = targetFrame
+                let newY = max(targetFrame.minY, min(engine.position.y, targetFrame.maxY - engine.petSize))
+                engine.setPosition(CGPoint(x: targetFrame.maxX - engine.petSize - 8, y: newY))
+            }
+        } else if engine.facing == .right && engine.position.x >= engine.maxX - 2 {
+            let probe = CGPoint(x: bounds.maxX + 30, y: probeY)
+            if let neighbor = Self.screen(containing: probe), neighbor.visibleFrame != bounds {
+                let targetFrame = neighbor.visibleFrame
+                engine.screenBounds = targetFrame
+                let newY = max(targetFrame.minY, min(engine.position.y, targetFrame.maxY - engine.petSize))
+                engine.setPosition(CGPoint(x: targetFrame.minX + 8, y: newY))
+            }
+        }
     }
 
     private func syncPanelFrame() {

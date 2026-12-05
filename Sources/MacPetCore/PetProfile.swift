@@ -3,8 +3,14 @@ import Foundation
 /// Discrete character animation poses sliced from a user's multi-pose sprite sheet.
 public enum PetPose: String, CaseIterable, Codable, Sendable, Identifiable {
     case idle
+    case idle2
     case walk1
     case walk2
+    case walk3
+    case walk4
+    case run1
+    case run2
+    case jump
     case happy
     case petted
     case sleeping
@@ -14,13 +20,25 @@ public enum PetPose: String, CaseIterable, Codable, Sendable, Identifiable {
     public var displayName: String {
         switch self {
         case .idle: return "Idle"
-        case .walk1: return "Walk A"
-        case .walk2: return "Walk B"
+        case .idle2: return "Idle Alert"
+        case .walk1: return "Walk 1"
+        case .walk2: return "Walk 2"
+        case .walk3: return "Walk 3"
+        case .walk4: return "Walk 4"
+        case .run1: return "Run 1"
+        case .run2: return "Run 2"
+        case .jump: return "Jump / Air"
         case .happy: return "Play / Happy"
         case .petted: return "Eat / Treat"
         case .sleeping: return "Sleeping"
         }
     }
+
+    /// Ordered walk-cycle poses (up to 4 frames for smooth quadruped/biped locomotion).
+    public static let walkCyclePoses: [PetPose] = [.walk1, .walk2, .walk3, .walk4]
+
+    /// Ordered fast-run / gallop poses (available in 4×3 Cinema sprite sheets).
+    public static let runCyclePoses: [PetPose] = [.run1, .run2]
 }
 
 /// Represents a pet saved in MacPet.

@@ -4,6 +4,8 @@ import ImageIO
 import UniformTypeIdentifiers
 
 public enum SpriteSheetLayout: String, CaseIterable, Codable, Sendable, Identifiable {
+    case grid4x2
+    case grid4x3
     case grid3x2
     case grid2x2
 
@@ -11,15 +13,23 @@ public enum SpriteSheetLayout: String, CaseIterable, Codable, Sendable, Identifi
 
     public var columns: Int {
         switch self {
+        case .grid4x2, .grid4x3: return 4
         case .grid3x2: return 3
         case .grid2x2: return 2
         }
     }
 
-    public var rows: Int { 2 }
+    public var rows: Int {
+        switch self {
+        case .grid4x3: return 3
+        case .grid4x2, .grid3x2, .grid2x2: return 2
+        }
+    }
 
     public var displayName: String {
         switch self {
+        case .grid4x2: return "4×2 (8 Poses — Smooth Walk)"
+        case .grid4x3: return "4×3 (12 Poses — Cinema)"
         case .grid3x2: return "3×2 (6 Poses)"
         case .grid2x2: return "2×2 (4 Poses)"
         }
@@ -28,6 +38,14 @@ public enum SpriteSheetLayout: String, CaseIterable, Codable, Sendable, Identifi
     /// Ordered row-by-row from top-left to bottom-right.
     public var posesInOrder: [PetPose] {
         switch self {
+        case .grid4x2:
+            return [.walk1, .walk2, .walk3, .walk4, .idle, .happy, .petted, .sleeping]
+        case .grid4x3:
+            return [
+                .walk1, .walk2, .walk3, .walk4,
+                .run1, .run2, .jump, .idle2,
+                .idle, .happy, .petted, .sleeping
+            ]
         case .grid3x2:
             return [.idle, .walk1, .walk2, .happy, .petted, .sleeping]
         case .grid2x2:
@@ -57,7 +75,7 @@ public enum PetCharacterStyle: String, CaseIterable, Codable, Sendable, Identifi
 public enum SpriteSheetPromptBuilder {
     public static func prompt(
         style: PetCharacterStyle = .photorealistic,
-        layout: SpriteSheetLayout = .grid3x2
+        layout: SpriteSheetLayout = .grid4x3
     ) -> String {
         let styleDescription: String
         switch style {
@@ -71,6 +89,36 @@ public enum SpriteSheetPromptBuilder {
 
         let gridSpec: String
         switch layout {
+        case .grid4x2:
+            gridSpec = """
+            Arrange exactly 8 equal-sized poses in a clean 4 columns × 2 rows grid (16:9 landscape aspect ratio).
+            Keep the exact same camera angle (strict side profile facing RIGHT for all walking frames), exact same body scale, and consistent invisible floor baseline across every cell:
+            - Row 1, Col 1 (Walk Contact A): Full side-profile walk cycle frame 1 facing RIGHT — front-right leg reaching forward, back-left leg pushing off behind, natural relaxed stride.
+            - Row 1, Col 2 (Walk Passing A): Full side-profile walk cycle frame 2 facing RIGHT — mid-stance passing phase with weight centered over supporting legs, front and back legs crossing smoothly under the body.
+            - Row 1, Col 3 (Walk Contact B): Full side-profile walk cycle frame 3 facing RIGHT — opposite extended stride with front-left leg reaching forward and back-right leg pushing off behind.
+            - Row 1, Col 4 (Walk Passing B): Full side-profile walk cycle frame 4 facing RIGHT — opposite mid-stance passing phase with legs gathered smoothly beneath the body before the next step.
+            - Row 2, Col 1 (Idle): Standing or sitting calmly alert, facing RIGHT, full body visible.
+            - Row 2, Col 2 (Play / Happy): Playful excited pose facing RIGHT — joyfully hopping or batting playfully with a raised front paw, ears perked up (do NOT draw a ball, only the pet).
+            - Row 2, Col 3 (Eat / Treat): Happily eating/nibbling on the ground facing RIGHT — head lowered slightly, contented happy eyes (do NOT draw a bowl or food prop, only the pet).
+            - Row 2, Col 4 (Sleeping): Curled up peacefully asleep on the floor, eyes closed, facing RIGHT.
+            """
+        case .grid4x3:
+            gridSpec = """
+            Arrange exactly 12 equal-sized poses in a clean 4 columns × 3 rows grid (4:3 landscape aspect ratio).
+            Keep the exact same camera angle (strict side profile facing RIGHT for all locomotion frames), exact same body scale, and consistent invisible floor baseline across every cell:
+            - Row 1, Col 1 (Walk Contact A): Side-profile walk frame 1 facing RIGHT — front-right leg reaching forward, back-left leg pushing off behind.
+            - Row 1, Col 2 (Walk Passing A): Side-profile walk frame 2 facing RIGHT — mid-stance passing phase, legs crossing beneath torso, body slightly lowered.
+            - Row 1, Col 3 (Walk Contact B): Side-profile walk frame 3 facing RIGHT — opposite stride, front-left leg reaching forward, back-right leg pushing off behind.
+            - Row 1, Col 4 (Walk Passing B): Side-profile walk frame 4 facing RIGHT — opposite mid-stance passing phase, legs gathered beneath torso.
+            - Row 2, Col 1 (Run Extended): Side-profile fast run/trot frame 1 facing RIGHT — body stretched forward energetically, front legs reaching out, hind legs kicking back.
+            - Row 2, Col 2 (Run Gathered): Side-profile fast run/trot frame 2 facing RIGHT — airborne gathered suspension phase, legs tucked beneath body mid-gallop.
+            - Row 2, Col 3 (Jump / Mid-Air): Playful mid-air leap/pounce facing RIGHT, all paws lifted off the ground, tail extended for balance.
+            - Row 2, Col 4 (Idle Alert): Standing/sitting calmly facing RIGHT with head tilted slightly curiously or looking slightly toward viewer.
+            - Row 3, Col 1 (Idle): Standing or sitting calmly alert, facing RIGHT, full body visible.
+            - Row 3, Col 2 (Play / Happy): Playful excited pose facing RIGHT — joyfully batting with a raised front paw, ears perked up (do NOT draw a ball, only the pet).
+            - Row 3, Col 3 (Eat / Treat): Happily eating/nibbling on the ground facing RIGHT — head lowered slightly, contented happy eyes (do NOT draw a bowl or food prop, only the pet).
+            - Row 3, Col 4 (Sleeping): Curled up peacefully asleep on the floor, eyes closed, facing RIGHT.
+            """
         case .grid3x2:
             gridSpec = """
             Arrange exactly 6 equal-sized poses in a clean 3 columns × 2 rows grid (16:9 landscape aspect ratio):
@@ -96,7 +144,7 @@ public enum SpriteSheetPromptBuilder {
 
         IMPORTANT RULES:
         1. Even if my reference photo is cropped or only shows part of my pet, reconstruct the COMPLETE full body from head to paws/feet and tail naturally.
-        2. Keep the exact same pet identity, proportions, and consistent size across every cell.
+        2. Keep the exact same pet identity, head-to-body proportions, and consistent physical size across every cell so animation frames never grow or shrink.
         3. Pure flat solid white background (#FFFFFF) everywhere — NO grid lines, NO borders, NO frames, NO text labels, NO numbers, NO floor shadows, NO props.
         4. Leave clean white breathing room around each pose so poses never touch or overlap each other.
 
@@ -129,8 +177,8 @@ public struct SlicedSpriteSheet: Sendable {
     }
 }
 
-/// Slices a grid-arranged multi-pose sprite sheet (3×2 or 2×2) into individual transparent PNG poses
-/// using Apple Vision background removal on each cell.
+/// Slices a grid-arranged multi-pose sprite sheet (4×2, 4×3, 3×2, or 2×2) into individual transparent PNG poses
+/// using Apple Vision background removal on each cell, preserving consistent body scale across all frames.
 public struct SpriteSheetSlicer: Sendable {
     private let processor: PetImageProcessor
 
@@ -164,7 +212,9 @@ public struct SpriteSheetSlicer: Sendable {
         let insetY = floor(cellH * 0.03)
 
         let orderedPoses = layout.posesInOrder
-        var results: [PetPose: Data] = [:]
+        var extractedCells: [(pose: PetPose, image: CGImage, backgroundRemoved: Bool)] = []
+        var cleanMaxSide: CGFloat = 0
+        var fallbackMaxSide: CGFloat = 0
 
         for row in 0..<rows {
             for col in 0..<cols {
@@ -186,12 +236,37 @@ public struct SpriteSheetSlicer: Sendable {
                     continue
                 }
 
-                let processed = try processor.process(
+                let extracted = try processor.extractTrimmedForeground(
                     imageData: cellRawPNG,
                     removeBackground: removeBackground
                 )
-                results[pose] = processed.pngData
+                let cellMax = CGFloat(max(extracted.cgImage.width, extracted.cgImage.height))
+                if cellMax > fallbackMaxSide {
+                    fallbackMaxSide = cellMax
+                }
+                if (!removeBackground || extracted.backgroundRemoved) && cellMax > cleanMaxSide {
+                    cleanMaxSide = cellMax
+                }
+                extractedCells.append((pose: pose, image: extracted.cgImage, backgroundRemoved: extracted.backgroundRemoved))
             }
+        }
+
+        let sheetMaxSide = cleanMaxSide > 0 ? cleanMaxSide : fallbackMaxSide
+        guard !extractedCells.isEmpty, sheetMaxSide > 0 else {
+            throw SpriteSheetError.slicingFailed
+        }
+
+        // Normalize all poses with ONE shared scale factor so narrower passing/sitting poses
+        // never get blown up larger than wider extended walk strides. If background removal
+        // failed on a single cell, cap that cell independently so it doesn't shrink the rest.
+        let sharedScale = min(1.0, processor.maxDimension / sheetMaxSide)
+        var results: [PetPose: Data] = [:]
+        for item in extractedCells {
+            let cellMax = CGFloat(max(item.image.width, item.image.height))
+            let scale = (removeBackground && !item.backgroundRemoved && cellMax > sheetMaxSide)
+                ? min(1.0, processor.maxDimension / cellMax)
+                : sharedScale
+            results[item.pose] = try processor.scaleAndEncodePNG(item.image, scale: scale)
         }
 
         guard let idleData = results[.idle] ?? results.values.first else {
@@ -205,7 +280,7 @@ public struct SpriteSheetSlicer: Sendable {
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: 2400,
+            kCGImageSourceThumbnailMaxPixelSize: 3600,
             kCGImageSourceShouldCacheImmediately: true
         ]
         if let oriented = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) {

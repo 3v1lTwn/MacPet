@@ -205,4 +205,105 @@ struct PetBehaviorEngineTests {
         #expect(engine.state == .idle)
         #expect(engine.velocity.dx == 0)
     }
+
+    @Test("Locomotion accelerates smoothly and advances gaitPhase strictly with horizontal distance")
+    func smoothAccelerationAndDistanceDrivenGait() {
+        var engine = PetBehaviorEngine(
+            screenBounds: defaultBounds,
+            petSize: 120,
+            behaviorMode: .followMouse,
+            movementSpeed: 140
+        )
+
+        let startX = engine.position.x
+        let farRightCursor = CGPoint(x: 1350, y: 120)
+
+        // First 60Hz tick: should accelerate gradually rather than snapping immediately to full speed
+        engine.step(dt: 1.0 / 60.0, cursorLocation: farRightCursor)
+        #expect(engine.state == .chasingCursor)
+        #expect(engine.velocity.dx > 0)
+        #expect(engine.velocity.dx < 30)
+
+        // Advance 0.5s — should build up speed and advance gaitPhase proportionally to distance
+        for _ in 0..<30 {
+            engine.step(dt: 1.0 / 60.0, cursorLocation: farRightCursor)
+        }
+        let movedDistance = engine.position.x - startX
+        #expect(movedDistance > 30)
+        #expect(engine.gaitPhase > 0.25)
+        #expect(engine.speedRatio > 0.8)
+
+        // Switching to stayPut stops gaitPhase from advancing while idle
+        let gaitBeforeIdle = engine.gaitPhase
+        engine.behaviorMode = .stayPut
+        for _ in 0..<20 {
+            engine.step(dt: 1.0 / 60.0, cursorLocation: farRightCursor)
+        }
+        #expect(engine.gaitPhase == gaitBeforeIdle)
+        #expect(engine.speedRatio < 0.05)
+    }
+
+    @Test("Turning around interpolates turnProgress smoothly from +1 to -1")
+    func smoothTurnAround() {
+        var engine = PetBehaviorEngine(
+            screenBounds: defaultBounds,
+            petSize: 100,
+            behaviorMode: .stayPut
+        )
+        #expect(engine.facing == .right)
+        #expect(engine.turnProgress == 1.0)
+
+        // Put cursor to the left
+        engine.step(dt: 1.0 / 60.0, cursorLocation: CGPoint(x: 10, y: 100))
+        #expect(engine.facing == .left)
+        // Smooth turn should be mid-transition on the first frame, not instantaneously -1
+        #expect(engine.turnProgress < 1.0)
+        #expect(engine.turnProgress > -1.0)
+
+        for _ in 0..<20 {
+            engine.step(dt: 1.0 / 60.0, cursorLocation: CGPoint(x: 10, y: 100))
+        }
+        #expect(engine.turnProgress == -1.0)
+    }
+
+    @Test("Fast direction reversal brakes before turning and never moonwalks backwards")
+    func fastReversalNeverMoonwalks() {
+        var engine = PetBehaviorEngine(
+            screenBounds: defaultBounds,
+            petSize: 120,
+            behaviorMode: .followMouse,
+            movementSpeed: 160
+        )
+
+        // Build high rightward velocity
+        let farRight = CGPoint(x: 1380, y: 100)
+        for _ in 0..<45 {
+            engine.step(dt: 1.0 / 60.0, cursorLocation: farRight)
+        }
+        #expect(engine.velocity.dx > 150)
+        #expect(engine.facing == .right)
+
+        // Suddenly move cursor to far left
+        let farLeft = CGPoint(x: 20, y: 100)
+        for _ in 0..<60 {
+            let prevX = engine.position.x
+            let prevGait = engine.gaitPhase
+            engine.step(dt: 1.0 / 60.0, cursorLocation: farLeft)
+            let dx = engine.position.x - prevX
+            let facingSign: CGFloat = engine.facing == .right ? 1 : -1
+
+            // Never face left while still sliding rapidly to the right
+            if engine.velocity.dx > 40 {
+                #expect(engine.facing == .right)
+            }
+            // Never advance gaitPhase while moving opposite to facing direction
+            if dx * facingSign < -0.01 {
+                #expect(engine.gaitPhase == prevGait)
+            }
+        }
+
+        // After braking and turning, should be chasing left cleanly
+        #expect(engine.facing == .left)
+        #expect(engine.velocity.dx < -100)
+    }
 }

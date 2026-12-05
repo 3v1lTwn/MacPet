@@ -44,6 +44,29 @@ public struct PetImageProcessor: Sendable {
         imageData: Data,
         removeBackground: Bool
     ) throws -> ProcessedPetImage {
+        let extracted = try extractTrimmedForeground(
+            imageData: imageData,
+            removeBackground: removeBackground
+        )
+        let resized = resizeIfNeeded(extracted.cgImage, maxDimension: maxDimension) ?? extracted.cgImage
+
+        guard let pngData = encodePNG(resized) else {
+            throw PetImageProcessingError.encodingFailed
+        }
+
+        return ProcessedPetImage(
+            pngData: pngData,
+            backgroundRemoved: extracted.backgroundRemoved,
+            pixelSize: CGSize(width: resized.width, height: resized.height)
+        )
+    }
+
+    /// Extracts foreground (optionally removing background), defringes white halo, and trims transparent borders
+    /// without resizing — allowing multi-pose sprite sheet slicers to normalize scale consistently across all poses.
+    public func extractTrimmedForeground(
+        imageData: Data,
+        removeBackground: Bool
+    ) throws -> (cgImage: CGImage, backgroundRemoved: Bool) {
         guard !imageData.isEmpty,
               let decodedCG = decodeCGImage(from: imageData),
               decodedCG.width > 0,
@@ -61,17 +84,25 @@ public struct PetImageProcessor: Sendable {
         }
 
         let trimmed = trimTransparentBorders(in: workingCG) ?? workingCG
-        let resized = resizeIfNeeded(trimmed, maxDimension: maxDimension) ?? trimmed
+        return (trimmed, didRemoveBackground)
+    }
 
-        guard let pngData = encodePNG(resized) else {
-            throw PetImageProcessingError.encodingFailed
+    /// Scales a CGImage by an explicit uniform factor (<= 1.0) and encodes it as PNG.
+    public func scaleAndEncodePNG(_ image: CGImage, scale: CGFloat) throws -> Data {
+        let clampedScale = max(0.01, min(1.0, scale))
+        let target: CGImage
+        if clampedScale < 0.999 {
+            let newWidth = max(1, Int((CGFloat(image.width) * clampedScale).rounded()))
+            let newHeight = max(1, Int((CGFloat(image.height) * clampedScale).rounded()))
+            target = resize(image, toWidth: newWidth, height: newHeight) ?? image
+        } else {
+            target = image
         }
 
-        return ProcessedPetImage(
-            pngData: pngData,
-            backgroundRemoved: didRemoveBackground,
-            pixelSize: CGSize(width: resized.width, height: resized.height)
-        )
+        guard let pngData = encodePNG(target) else {
+            throw PetImageProcessingError.encodingFailed
+        }
+        return pngData
     }
 
     private func decodeCGImage(from data: Data) -> CGImage? {
@@ -130,7 +161,10 @@ public struct PetImageProcessor: Sendable {
         let scale = maxDimension / maxSide
         let newWidth = max(1, Int((width * scale).rounded()))
         let newHeight = max(1, Int((height * scale).rounded()))
+        return resize(image, toWidth: newWidth, height: newHeight)
+    }
 
+    private func resize(_ image: CGImage, toWidth newWidth: Int, height newHeight: Int) -> CGImage? {
         guard let colorSpace = CGColorSpace(name: CGColorSpace.sRGB),
               let ctx = CGContext(
                   data: nil,
