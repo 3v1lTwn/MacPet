@@ -3,6 +3,28 @@
 **Turn your real pet into an animated, interactive macOS desktop companion — 100% free, 100% offline, and zero API keys required.**
 
 <p align="center">
+  <a href="https://github.com/3v1lTwn/MacPet/releases/latest">
+    <img src="https://img.shields.io/badge/Download-MacPet.app%20(macOS%2014%2B)-007AFF?style=for-the-badge&logo=apple&logoColor=white" alt="Download MacPet.app" />
+  </a>
+  <a href="https://github.com/sponsors/3v1lTwn">
+    <img src="https://img.shields.io/badge/Sponsor-GitHub%20Sponsors-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="GitHub Sponsors" />
+  </a>
+  <a href="https://buymeacoffee.com/3v1lTwn">
+    <img src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black" alt="Buy Me a Coffee" />
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/3v1lTwn/MacPet/actions/workflows/ci.yml">
+    <img src="https://github.com/3v1lTwn/MacPet/actions/workflows/ci.yml/badge.svg" alt="CI" />
+  </a>
+  <img src="https://img.shields.io/badge/macOS-14.0%2B-black?logo=apple" alt="macOS 14.0+" />
+  <img src="https://img.shields.io/badge/Swift-6.0-F05138?logo=swift&logoColor=white" alt="Swift 6.0" />
+  <img src="https://img.shields.io/badge/API%20Keys-None-22c55e" alt="Zero API Keys" />
+  <img src="https://img.shields.io/badge/License-MIT-blue" alt="MIT License" />
+</p>
+
+<p align="center">
   <img src="docs/demo.gif" alt="MacPet macOS Desktop Demo" width="760" />
 </p>
 
@@ -82,7 +104,13 @@ Arrange exactly 6 equal-sized poses in a clean 3 columns × 2 rows grid (16:9 la
 
 ## 🛠️ Quick Start
 
-### Option 1: Build a standalone `MacPet.app` bundle (Recommended)
+### Option 1: Download Prebuilt `MacPet.app` (Easiest)
+
+1. Click **[Download MacPet.app](https://github.com/3v1lTwn/MacPet/releases/latest)** and unzip `MacPet-v2.0.0-macOS.zip`.
+2. Drag `MacPet.app` into your `/Applications` folder.
+3. On first launch (unsigned open-source build), **Right-Click → Open** on `MacPet.app`.
+
+### Option 2: Build from Source (`MacPet.app` bundle)
 
 ```bash
 git clone https://github.com/3v1lTwn/MacPet.git
@@ -92,9 +120,7 @@ chmod +x scripts/build-app.sh
 open dist/MacPet.app
 ```
 
-You can drag `dist/MacPet.app` into your `/Applications` folder to keep it permanently.
-
-### Option 2: Run directly with Swift Package Manager
+### Option 3: Run directly with Swift Package Manager
 
 ```bash
 swift run MacPet
@@ -149,6 +175,19 @@ MacPet/
 ```
 
 ---
+
+## 💖 Support MacPet
+
+MacPet is 100% free and open-source with zero API keys or subscriptions. If your pet makes you smile on your desktop, consider supporting development:
+
+<p>
+  <a href="https://github.com/sponsors/3v1lTwn">
+    <img src="https://img.shields.io/badge/Sponsor-GitHub%20Sponsors-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="GitHub Sponsors" />
+  </a>
+  <a href="https://buymeacoffee.com/3v1lTwn">
+    <img src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black" alt="Buy Me a Coffee" />
+  </a>
+</p>
 
 ## 🤝 Contributing
 
